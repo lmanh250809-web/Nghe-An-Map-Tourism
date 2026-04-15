@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Bản đồ du lịch Nghệ An · Google Maps style</title>
+  <!-- Leaflet + MarkerCluster -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <!-- Font Awesome & Google Font -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz@14..32&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      background: #eef2f6;
+    }
+    /* ---------- SIDEBAR ---------- */
+    .sidebar {
+      width: 360px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 4px 0 24px rgba(0,0,0,0.05);
+      z-index: 10;
+      border-right: 1px solid #dee2e6;
+    }
+    .admin-header {
+      background: #1a3e60;
+      color: white;
+      padding: 18px 16px;
+      border-bottom: 3px solid #ffb74d;
+    }
+    .admin-header h3 {
+      font-weight: 600;
+      font-size: 1.15rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .admin-header p {
+      font-size: 0.85rem;
+      margin-top: 6px;
+      opacity: 0.9;
+    }
+    .filter-box {
+      padding: 16px;
+      border-bottom: 1px solid #e9ecef;
+    }
+    .search-wrapper {
+      display: flex;
+      align-items: center;
+      background: #f8fafc;
+      border-radius: 40px;
+      padding: 8px 16px;
+      border: 1px solid #ced4da;
+      margin-bottom: 16px;
+    }
+    .search-wrapper i { color: #5e7180; margin-right: 10px; }
+    .search-wrapper input {
+      border: none;
+      background: transparent;
+      width: 100%;
+      outline: none;
+      font-size: 0.9rem;
+    }
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .filter-group label {
+      background: #f1f5f9;
+      padding: 8px 16px;
+      border-radius: 30px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      border: 1px solid #d1d9e6;
+    }
+    .filter-group input { accent-color: #1e88e5; width: 16px; height: 16px; }
+    .location-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 12px;
+    }
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px 6px;
+      font-size: 0.8rem;
+      color: #4a667f;
+      font-weight: 500;
+    }
+    .list-item {
+      display: flex;
+      align-items: center;
+      padding: 14px 12px;
+      margin: 8px 0;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+      border: 1px solid #eef2f6;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .list-item:hover {
+      background: #f0f7ff;
+      border-color: #b8d4f0;
+      box-shadow: 0 8px 16px rgba(30,100,200,0.06);
+    }
+    .item-icon {
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      margin-right: 14px;
+      background: #e3f0fd;
+    }
+    .item-info h4 { font-size: 0.95rem; font-weight: 700; color: #14273e; }
+    .item-info p { font-size: 0.7rem; color: #58748c; margin-top: 4px; }
+    .item-cat {
+      font-size: 0.65rem;
+      background: #eef2f6;
+      padding: 3px 10px;
+      border-radius: 20px;
+      display: inline-block;
+      margin-top: 6px;
+    }
+
+    /* Map container */
+    .map-wrapper { flex: 1; position: relative; }
+    #map { width: 100%; height: 100%; }
+
+    /* Overlay controls */
+    .map-overlay-top {
+      position: absolute;
+      top: 18px; right: 18px;
+      background: rgba(255,255,255,0.9);
+      backdrop-filter: blur(8px);
+      padding: 12px 20px;
+      border-radius: 40px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+      z-index: 999;
+      border: 1px solid rgba(0,0,0,0.05);
+      pointer-events: none;
+      font-weight: 500;
+      font-size: 0.85rem;
+    }
+    .map-overlay-top i { margin-right: 6px; color: #1e4b7c; }
+    .legend-box {
+      position: absolute;
+      bottom: 24px; right: 20px;
+      background: rgba(255,255,255,0.95);
+      backdrop-filter: blur(8px);
+      padding: 14px 20px;
+      border-radius: 24px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.12);
+      z-index: 1000;
+      border: 1px solid #dfe7f0;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      margin: 8px 0;
+      gap: 14px;
+      font-size: 0.85rem;
+      color: #1f3a54;
+    }
+    .legend-icon {
+      width: 32px; height: 32px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      background: white;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+
+    /* Popup hiện đại */
+    .leaflet-popup-content-wrapper {
+      border-radius: 24px !important;
+      padding: 6px !important;
+    }
+    .popup-container {
+      max-width: 300px;
+      font-family: 'Inter', sans-serif;
+    }
+    .popup-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #0b2a44;
+    }
+    .popup-address {
+      font-size: 0.75rem;
+      color: #4a6a85;
+      margin: 4px 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .popup-desc {
+      font-size: 0.85rem;
+      color: #253c56;
+      line-height: 1.5;
+      margin-bottom: 12px;
+    }
+    .gallery {
+      display: flex;
+      flex-direction: column;
+    }
+    .gallery-main {
+      width: 100%;
+      height: 150px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #eef2f6;
+    }
+    .gallery-main img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: opacity 0.2s;
+    }
+    .gallery-nav {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 20px;
+      margin: 8px 0;
+    }
+    .gallery-btn {
+      background: white;
+      border: none;
+      width: 36px; height: 36px;
+      border-radius: 40px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+      cursor: pointer;
+      color: #1e3a5f;
+      border: 1px solid #d9e2ec;
+    }
+    /* Video thumbnail container */
+    .video-thumb-wrapper {
+      margin-top: 12px;
+      border-radius: 16px;
+      overflow: hidden;
+      aspect-ratio: 16/9;
+      position: relative;
+      background: #000;
+      cursor: pointer;
+    }
+    .video-thumb-wrapper img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .play-overlay {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.7);
+      width: 56px; height: 56px;
+      border-radius: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 28px;
+      backdrop-filter: blur(4px);
+      transition: 0.2s;
+    }
+    .video-thumb-wrapper:hover .play-overlay {
+      background: #ff0000;
+      transform: translate(-50%, -50%) scale(1.05);
+    }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    @media (max-width: 700px) {
+      body { flex-direction: column; }
+      .sidebar { width: 100%; max-height: 45vh; }
+    }
+  </style>
+</head>
+<body>
+<div class="sidebar">
+  <div class="admin-header">
+    <h3><i class="fas fa-map-location-dot"></i> Nghệ An · 130 xã/phường</h3>
+    <p>119 xã · 11 phường (sau sắp xếp) <br> Xã rộng nhất: <strong>Thông Thụ</strong> (Quế Phong)</p>
+  </div>
+  <div class="filter-box">
+    <div class="search-wrapper">
+      <i class="fas fa-search"></i>
+      <input type="text" id="searchInput" placeholder="Tìm kiếm điểm đến, xã..." autocomplete="off">
+    </div>
+    <div class="filter-group">
+      <label><input type="checkbox" class="cat-filter" value="beach" checked> <i class="fas fa-umbrella-beach"></i> Biển & Resort</label>
+      <label><input type="checkbox" class="cat-filter" value="nature" checked> <i class="fas fa-leaf"></i> Sinh thái & Thiên nhiên</label>
+      <label><input type="checkbox" class="cat-filter" value="spiritual" checked> <i class="fas fa-landmark"></i> Di tích & Tâm linh</label>
+    </div>
+  </div>
+  <div class="list-header">
+    <span><i class="far fa-list-alt"></i> Danh sách (<span id="countDisplay">12</span>)</span>
+    <span><i class="far fa-hand-pointer"></i> Nhấn để di chuyển</span>
+  </div>
+  <div class="location-list" id="locationList"></div>
+</div>
+
+<div class="map-wrapper">
+  <div id="map"></div>
+  <!-- Chú thích chủ quyền & ranh giới -->
+  <div class="map-overlay-top">
+    <i class="fas fa-flag"></i> Quần đảo Hoàng Sa · Trường Sa (Việt Nam) &nbsp;|&nbsp;
+    <i class="fas fa-border-all"></i> Giáp: Thanh Hóa (Bắc) · Hà Tĩnh (Nam) · Lào (Tây 419km) · Biển Đông (Đông 82km)
+  </div>
+  <div class="legend-box">
+    <div class="legend-item"><span class="legend-icon" style="background:#e0f2fe;">🌊</span> Biển & Resort</div>
+    <div class="legend-item"><span class="legend-icon" style="background:#e2f3e2;">🌿</span> Sinh thái & Thiên nhiên</div>
+    <div class="legend-item"><span class="legend-icon" style="background:#fff0e0;">🛕</span> Di tích & Tâm linh</div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script>
+  (function(){
+    "use strict";
+
+    // ---------- DỮ LIỆU DU LỊCH (tiếng Việt) ----------
+    const touristSpots = [
+      { category: "Biển và Khu nghỉ dưỡng", iconType: "beach", name: "Biển Cửa Lò", address: "Thuộc trung tâm thị xã Cửa Lò, tỉnh Nghệ An (Các phường Thu Thủy, Nghi Thu, Nghi Hương)", lat: 18.8236, lng: 105.7258, description: "Bãi cát mịn dài hơn 10km, kết nối trực tiếp với Đảo Lan Châu (phía Bắc) và Đảo Ngư (cách bờ 4km).", images: ["https://nads.1cdn.vn/2024/11/08/W_image003.jpg", "https://static.vinwonders.com/production/bien-cua-lo-1.jpg"], videoUrl: "https://www.youtube.com/embed/ZBS7RuwgeRg" },
+      { category: "Biển và Khu nghỉ dưỡng", iconType: "resort", name: "VinWonders Cửa Hội", address: "Phường Nghi Hải, thị xã Cửa Lò, Nghệ An", lat: 18.7845, lng: 105.7592, description: "Quần thể vui chơi giải trí đẳng cấp quốc tế lớn nhất Bắc Trung Bộ (34ha). Nổi bật với cáp treo vượt biển 3,5km ra đảo Ngư, công viên nước và khu phố thương mại.", images: ["https://cdn.vivutour.vn/2025/12/vinwonders-cua-hoi-33-1.jpg", "https://cdn.vivutour.vn/2025/12/VinWonders-Cua-Hoi-nghe-an.webp"], videoUrl: "https://www.youtube.com/embed/z0jQDHPJmMs" },
+      { category: "Biển và Khu nghỉ dưỡng", iconType: "resort", name: "Bãi Lữ (Khu du lịch Meysenses Lucia Bay)", address: "Xã Nghi Tiến và Nghi Yên, huyện Nghi Lộc, Nghệ An", lat: 18.8872, lng: 105.6795, description: "Vùng đất sở hữu lợi thế tự nhiên hiếm có với núi đồi, thung lũng và biển cả xếp nối tiếp nhau tạo nên khung cảnh hùng vĩ.", images: ["https://khudothi.vn/wp-content/uploads/2022/03/MeySenses-Lucia-Bay.jpg", "https://tecco.com.vn/wp-content/uploads/2022/02/trung-tam-hoi-nghi-khach-san-meysenses-bay-bai-lu-nghe-an.jpg"], videoUrl: "https://www.youtube.com/embed/Qde4w2S8LYc" },
+      { category: "Biển và Khu nghỉ dưỡng", iconType: "beach", name: "Biển Quỳnh", address: "Trải dài qua huyện Quỳnh Lưu và thị xã Hoàng Mai, Nghệ An", lat: 19.1415, lng: 105.7335, description: "Nổi tiếng với hệ thống hang động (Hang Mắt Rồng) và các bãi đá tự nhiên, thích hợp cho việc nghiên cứu địa chất và trải nghiệm sinh tồn.", images: ["https://statics.vinpearl.com/bien-quynh-nghe-an-3%20(1)_1633529768.jpg", "https://static.vinwonders.com/production/bien-quynh-nghe-an-banner.jpeg"], videoUrl: "https://www.youtube.com/embed/Qde4w2S8LYc" },
+      { category: "Du lịch Sinh thái & Thiên nhiên", iconType: "nature", name: "Đảo Chè Thanh Chương", address: "Xã Thanh An, huyện Thanh Chương, Nghệ An", lat: 18.7365, lng: 105.3245, description: "Mệnh danh là 'Hạ Long trên cạn' của xứ Nghệ. Du khách di chuyển bằng xuồng máy để tham quan các đảo chè xanh mướt giữa hồ nước đập Cầu Cau.", images: ["https://ik.imagekit.io/tvlk/blog/2023/06/GvoREl9a-dao-che-thanh-chuong-12.jpg?tr=q-70,c-at_max,w-500,h-250,dpr-2", "https://ik.imagekit.io/tvlk/blog/2023/06/dao-che-thanh-chuong-1.jpg?tr=q-70,c-at_max,w-1000,h-600"], videoUrl: "https://www.youtube.com/embed/MX9vKhnL4_s" },
+      { category: "Du lịch Sinh thái & Thiên nhiên", iconType: "nature", name: "Vườn Quốc gia Pù Mát & Thác Kèm", address: "Xã Lục Dạ, huyện Con Cuông (vùng lõi), Nghệ An", lat: 18.9662, lng: 104.8055, description: "Khu dự trữ sinh quyển thế giới. Thác Kèm cao hơn 500m, hoang sơ và hùng vĩ, nhiệt độ luôn thấp hơn bên ngoài 3-5°C.", images: ["https://gaohouse.vn/wp-content/uploads/2024/08/rung-quoc-gia-pu-mat-1.jpg", "https://gaohouse.vn/wp-content/uploads/2024/08/rung-quoc-gia-pu-mat-2.jpg"], videoUrl: "https://www.youtube.com/embed/KvS-CFAyphU" },
+      { category: "Du lịch Sinh thái & Thiên nhiên", iconType: "nature", name: "Khu du lịch sinh thái Phà Lài", address: "Xã Môn Sơn, huyện Con Cuông, Nghệ An", lat: 18.8894, lng: 104.7942, description: "Nằm bên sông Giăng, dịch vụ chèo thuyền Kayak. Nơi sinh sống của tộc người Đan Lai với phong tục ngủ đứng. Ẩm thực cá mát sông Giăng, cơm lam.", images: ["https://www.datviettour.com.vn/uploads/images/tin-tuc/cam-nang-du-lich/KDL-pha-lai-nghe-an/dong-song-giang-nghe-an.png", "https://statics.vinpearl.com/khu-du-lich-sinh-thai-pha-lai-2_1633964948.jpg"], videoUrl: "https://www.youtube.com/embed/P40hBMDgt2c" },
+      { category: "Du lịch Sinh thái & Thiên nhiên", iconType: "nature", name: "Cánh đồng hoa Hướng Dương", address: "Xã Nghĩa Sơn, huyện Nghĩa Đàn, Nghệ An", lat: 19.3402, lng: 105.4947, description: "Cánh đồng hoa hướng dương lớn nhất Việt Nam (gần 100ha). Thảm vàng rực rỡ bên dãy núi trùng điệp, nở rộ vào tháng 12 hoặc tháng 3-4.", images: ["https://vcdn1-dulich.vnecdn.net/2025/12/23/DVH01832-JPG-1766480519.jpg?w=1200&h=0&q=100&dpr=1&fit=crop&s=p2-dHg3KVwO2dt9LOQmzKA", "https://image.phunuonline.com.vn/media/2020/20200105/photonews/1400448/thumbnail/650x795/1400448_589.JPG"], videoUrl: "https://www.youtube.com/embed/1WB0ahTC9EU" },
+      { category: "Di tích Lịch sử & Tâm linh", iconType: "history", name: "Khu di tích Quốc gia đặc biệt Kim Liên", address: "Xã Kim Liên, huyện Nam Đàn, Nghệ An", lat: 18.6795, lng: 105.5645, description: "Lưu giữ không gian văn hóa lịch sử về quê nội (Làng Sen) và quê ngoại (Làng Chùa) của Chủ tịch Hồ Chí Minh.", images: ["https://baotanghochiminh.vn/pic/News/images/Que%20noi.jpg", "https://media-cdn-v2.laodong.vn/storage/newsportal/2025/5/16/1507718/Que_Noi_Compressed.jpg"], videoUrl: "https://www.youtube.com/embed/lJ0_5wdh5wg" },
+      { category: "Di tích Lịch sử & Tâm linh", iconType: "temple", name: "Đền thờ Ông Hoàng Mười (Đền Xuân Am)", address: "Làng Xuân Am, xã Hưng Thịnh, huyện Hưng Nguyên, Nghệ An", lat: 18.6322, lng: 105.6705, description: "Vị trí phong thủy 'tựa sơn hướng thủy'. Trung tâm tín ngưỡng thờ Mẫu Tam phủ tại Nghệ An, kiến trúc đậm nét thời Lê, Nguyễn.", images: ["https://vanhoavaphattrien.vn/uploads/images/blog/nguyen-dieu/2024/10/30/z5983611424510-e4b4ff1dad34453f18c501a21c09894d-1730300265.jpg", "https://vcdn1-dulich.vnecdn.net/2019/02/09/VnExpress-DenongHoangMuoi-NgheAn7-1549695890.jpg?w=460&h=0&q=100&dpr=2&fit=crop&s=NbkfHp1LcdUD1Bksb2Rq_g"], videoUrl: "https://www.youtube.com/embed/Wmim1xtdWGA" },
+      { category: "Di tích Lịch sử & Tâm linh", iconType: "temple", name: "Chùa Đại Tuệ", address: "Đỉnh núi Đại Huệ, xã Nam Anh, huyện Nam Đàn, Nghệ An", lat: 18.7308, lng: 105.5352, description: "Chùa cổ ở độ cao 450m với thế 'cổng trời'. Kỷ lục ngôi chùa trên núi có hệ thống tượng pháp bằng hồng ngọc và gỗ quý nhiều nhất Việt Nam.", images: ["https://statics.vinpearl.com/chua-dai-tue-3_1633495010.jpeg", "https://mia.vn/media/uploads/blog-du-lich/chiem-bai-chua-dai-tue-02-1700724092.jpeg"], videoUrl: "https://www.youtube.com/embed/6_LAVbrUCvg" },
+      { category: "Di tích Lịch sử & Tâm linh", iconType: "temple", name: "Đền Cờn (Đền Cờn Trong & Đền Cờn Ngoài)", address: "Phường Quỳnh Phương, thị xã Hoàng Mai, Nghệ An", lat: 19.2555, lng: 105.7485, description: "Đứng đầu trong 'Tứ linh tự' Nghệ An. Thờ Tứ vị Thánh nương, kiến trúc tinh xảo chạm khắc rồng, phượng, nằm ngay cửa lạch Quèn.", images: ["https://static.vinwonders.com/production/den-con-nghe-an-4.jpg", "https://static.vinwonders.com/production/den-con-nghe-an-banner.jpg"], videoUrl: "https://www.youtube.com/embed/L5sC2gdTbhA" }
+    ];
+
+    // Hàm lấy video ID từ URL embed
+    function getYoutubeId(url) {
+      const match = url.match(/(?:embed\/|v=|\/v\/|youtu\.be\/|\/embed\/)([^&?/]+)/);
+      return match ? match[1] : null;
+    }
+
+    // ---------- MAP (Google Maps style: OpenTopoMap) ----------
+    const map = L.map('map', { center: [19.05, 105.2], zoom: 9, zoomControl: true, fadeAnimation: true });
+    
+    const streetLayer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+      attribution: 'Map data: © OpenStreetMap contributors, SRTM | Style: OpenTopoMap',
+      maxZoom: 19
+    });
+    const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Esri, Maxar, Earthstar Geographics'
+    });
+    streetLayer.addTo(map);
+    L.control.layers({ "Bản đồ địa hình": streetLayer, "Vệ tinh": satelliteLayer }, null, { position: 'bottomleft' }).addTo(map);
+
+    // Chủ quyền
+    const sovereigntyMarkers = [
+      { name: "Quần đảo Hoàng Sa", lat: 16.5, lng: 112.0 },
+      { name: "Quần đảo Trường Sa", lat: 8.5, lng: 112.5 }
+    ];
+    sovereigntyMarkers.forEach(s => {
+      L.marker([s.lat, s.lng], {
+        icon: L.divIcon({ className: 'sovereignty-icon', html: `<div style="background:#1a3e60cc; color:white; padding:4px 12px; border-radius:30px; font-weight:bold; font-size:12px; border:1px solid white; backdrop-filter:blur(4px);">${s.name}</div>`, iconSize: [120,30] })
+      }).addTo(map);
+    });
+
+    // Ranh giới Nghệ An
+    const ngheAnBoundary = L.geoJSON({
+      type: "Polygon",
+      coordinates: [[[104.45,19.65],[105.1,19.78],[105.6,19.58],[105.95,19.35],[105.9,18.9],[105.65,18.55],[105.25,18.6],[104.8,18.7],[104.45,18.85],[104.3,19.1],[104.25,19.4],[104.45,19.65]]]
+    }, { style: { color: "#1e3a5f", weight: 4, fillOpacity: 0.02, dashArray: "6 8" } }).addTo(map);
+    ngheAnBoundary.bindTooltip("Ranh giới Nghệ An (VN-2000)");
+
+    const borderLabels = [
+      { lat: 19.85, lng: 105.2, text: "Thanh Hóa" },
+      { lat: 18.35, lng: 105.7, text: "Hà Tĩnh" },
+      { lat: 19.3, lng: 104.3, text: "Lào (419km)" },
+      { lat: 18.9, lng: 106.2, text: "Biển Đông (82km)" }
+    ];
+    borderLabels.forEach(b => {
+      L.marker([b.lat, b.lng], { icon: L.divIcon({ html: `<div style="background:#1a3e60dd; color:white; padding:4px 14px; border-radius:30px; font-size:12px; font-weight:500;">${b.text}</div>` }) }).addTo(map);
+    });
+
+    // ---------- MARKER & CLUSTER ----------
+    const markerClusterGroup = L.markerClusterGroup({ maxClusterRadius: 45, spiderfyOnMaxZoom: true });
+    const markersMap = new Map();
+
+    function getIcon(spot) {
+      let bg = '#e0f2fe', emoji = '🌊';
+      if (spot.category.includes('Sinh thái')) { bg = '#e2f3e2'; emoji = '🌿'; }
+      else if (spot.category.includes('Di tích')) { bg = '#fff0e0'; emoji = '🛕'; }
+      return L.divIcon({
+        html: `<div style="background:${bg}; width:40px; height:40px; border-radius:16px; display:flex; align-items:center; justify-content:center; font-size:24px; box-shadow:0 6px 12px rgba(0,0,0,0.1); border:2px solid white;">${emoji}</div>`,
+        iconSize: [40,40], popupAnchor: [0,-16]
+      });
+    }
+
+    touristSpots.forEach((spot, idx) => {
+      const marker = L.marker([spot.lat, spot.lng], { icon: getIcon(spot), id: idx });
+      
+      marker.bindPopup(() => {
+        const container = document.createElement('div');
+        container.className = 'popup-container';
+        const videoId = getYoutubeId(spot.videoUrl);
+        const thumbnailUrl = videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : '';
+        
+        container.innerHTML = `
+          <div class="popup-title">${spot.name}</div>
+          <div class="popup-address"><i class="fas fa-map-pin"></i> ${spot.address}</div>
+          <div class="popup-desc">${spot.description}</div>
+          <div class="gallery" id="gallery-${idx}">
+            <div class="gallery-main">
+              <img id="mainImg-${idx}" src="${spot.images[0]}" alt="${spot.name}" loading="lazy" onerror="this.src='https://placehold.co/400x240/e2e8f0/475569?text=Ảnh+du+lịch'">
+            </div>
+            <div class="gallery-nav">
+              <button class="gallery-btn" id="prev-${idx}"><i class="fas fa-chevron-left"></i></button>
+              <span><span id="curIdx-${idx}">1</span>/${spot.images.length}</span>
+              <button class="gallery-btn" id="next-${idx}"><i class="fas fa-chevron-right"></i></button>
+            </div>
+          </div>
+          <div class="video-thumb-wrapper" id="videoWrapper-${idx}" data-videourl="${spot.videoUrl}">
+            ${thumbnailUrl ? `
+              <img src="${thumbnailUrl}" alt="Video thumbnail">
+              <div class="play-overlay"><i class="fas fa-play"></i></div>
+            ` : `<div style="background:#ddd; display:flex; align-items:center; justify-content:center; height:100%;">Không có video</div>`}
+          </div>
+        `;
+        
+        // Gallery setup
+        setTimeout(() => {
+          const images = spot.images;
+          let current = 0;
+          const imgEl = document.getElementById(`mainImg-${idx}`);
+          const idxSpan = document.getElementById(`curIdx-${idx}`);
+          const update = (i) => {
+            if(imgEl) { imgEl.src = images[i]; imgEl.onerror = () => imgEl.src = 'https://placehold.co/400x240/e2e8f0/475569?text=Ảnh+lỗi'; }
+            if(idxSpan) idxSpan.innerText = i+1;
+          };
+          document.getElementById(`prev-${idx}`)?.addEventListener('click', (e) => { e.stopPropagation(); current = (current-1+images.length)%images.length; update(current); });
+          document.getElementById(`next-${idx}`)?.addEventListener('click', (e) => { e.stopPropagation(); current = (current+1)%images.length; update(current); });
+          update(0);
+          
+          // Lazy load video khi click thumbnail
+          const videoWrapper = document.getElementById(`videoWrapper-${idx}`);
+          if (videoWrapper && videoId) {
+            videoWrapper.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const iframe = document.createElement('iframe');
+              iframe.src = spot.videoUrl + '?autoplay=1';
+              iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+              iframe.allowFullscreen = true;
+              videoWrapper.innerHTML = '';
+              videoWrapper.appendChild(iframe);
+            });
+          }
+        }, 50);
+        
+        return container;
+      }, { maxWidth: 340 });
+      
+      markersMap.set(idx, marker);
+    });
+
+    // Lọc & hiển thị
+    function applyFilters() {
+      markerClusterGroup.clearLayers();
+      const beach = document.querySelector('.cat-filter[value="beach"]').checked;
+      const nature = document.querySelector('.cat-filter[value="nature"]').checked;
+      const spiritual = document.querySelector('.cat-filter[value="spiritual"]').checked;
+      const term = document.getElementById('searchInput').value.toLowerCase();
+      
+      let filtered = touristSpots.filter((s) => {
+        const cat = s.category;
+        if (cat.includes('Biển') && !beach) return false;
+        if (cat.includes('Sinh thái') && !nature) return false;
+        if (cat.includes('Di tích') && !spiritual) return false;
+        if (term && !s.name.toLowerCase().includes(term) && !s.address.toLowerCase().includes(term)) return false;
+        return true;
+      });
+      
+      filtered.forEach((s) => { 
+        const originalIdx = touristSpots.indexOf(s);
+        markerClusterGroup.addLayer(markersMap.get(originalIdx)); 
+      });
+      map.addLayer(markerClusterGroup);
+      updateSidebar(filtered);
+    }
+
+    const listDiv = document.getElementById('locationList');
+    const countSpan = document.getElementById('countDisplay');
+    function updateSidebar(filtered) {
+      countSpan.innerText = filtered.length;
+      let html = '';
+      filtered.forEach(s => {
+        let emoji = s.category.includes('Biển')?'🌊':(s.category.includes('Sinh thái')?'🌿':'🛕');
+        html += `<div class="list-item" data-id="${touristSpots.indexOf(s)}">
+          <div class="item-icon">${emoji}</div>
+          <div class="item-info"><h4>${s.name}</h4><p>${s.address}</p><span class="item-cat">${s.category}</span></div>
+        </div>`;
+      });
+      listDiv.innerHTML = html || '<div style="padding:24px;text-align:center;color:#7f95b0;">Không có điểm phù hợp</div>';
+      document.querySelectorAll('.list-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const id = parseInt(el.dataset.id);
+          const spot = touristSpots[id];
+          map.flyTo([spot.lat, spot.lng], 16);
+          const marker = markersMap.get(id);
+          markerClusterGroup.zoomToShowLayer(marker, () => marker.openPopup());
+        });
+      });
+    }
+
+    document.querySelectorAll('.cat-filter').forEach(cb => cb.addEventListener('change', applyFilters));
+    document.getElementById('searchInput').addEventListener('input', applyFilters);
+    applyFilters();
+  })();
+</script>
+</body>
+</html>
